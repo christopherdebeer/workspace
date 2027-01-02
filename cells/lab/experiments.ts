@@ -59,6 +59,13 @@ export type Kind = keyof typeof KINDS;
 export const SHOWCASE = ['switchback', 'meadow', 'volley', 'stillwater', 'mote', 'rescue-coast', 'labyrinth', 'drive', 'fab', 'taohua', 'squishy', 'fungi'];
 
 export const EXPERIMENTS: Experiment[] = [
+  {
+    id: 'mermaid', title: 'Current', group: 'Think', tags: ['mermaid', 'WebGL', 'mechanism', 'machine', 'flowchart', 'state', 'fork', 'join', 'simulation'],
+    line: 'Turn Mermaid into a working mechanical computer',
+    blurb: 'Three wheels run at different speeds. A latch waits for all three. Brake a wheel, switch a route or change a single word in the source to see how a working machine gets stuck.',
+    page: 'static/mermaid.html', preview: 'preview', readme: 'static/mermaid.md',
+    presets: [{ label: 'Three speeds', query: 'sample=clutch' }, { label: 'Deadlock', query: 'sample=fault' }, { label: 'Switchyard', query: 'sample=sort' }, { label: 'Escapement', query: 'sample=loop' }, { label: 'Print works', query: 'sample=press' }],
+  },
   // living outside the lab: cells of their own, and Sentinels, a site of its own (github.com/christopherdebeer/sentinels)
   {
     id: 'drive', title: 'Drive', group: 'Play', tags: ['game', 'car', 'real world', 'map', 'pixel', 'endless', 'exploring', 'cell'],

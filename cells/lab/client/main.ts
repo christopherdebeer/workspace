@@ -11,6 +11,7 @@ import { noPageZoom } from './kit/nozoom';
 
 
 const experiments: Record<string, () => Promise<unknown>> = {
+  mermaid: () => import('./mermaid/main.js'),
   mistwood: () => import('./mistwood/main'),
   plate: () => import('./plate/main'),
   bricks: () => import('./bricks/main'),

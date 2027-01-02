@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-exp="mermaid" data-assets="{{assets}}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Current · Mermaid mechanisms</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeece5;color:#262825;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;--accent:#d9411c;--line:#c8c7be;--mono:ui-monospace,"SF Mono",Consolas,monospace;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+button,select,textarea{font:inherit;color:inherit;border:0;background:none;outline-offset:3px}button,select{cursor:pointer;padding:0;min-height:40px}button,header,footer,.row,label{display:flex;align-items:center}button{justify-content:center;gap:8px;min-width:40px;border-radius:30px}button:hover,label:hover{background:#0000000b}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header{position:fixed;left:3%;right:3%;top:max(env(safe-area-inset-top),24px);gap:12px}
+header b{font:normal 35px/1 Georgia,serif;letter-spacing:-1.7px}
+header small{font:11px var(--mono);letter-spacing:.14em;color:#62645e;border-left:1px solid var(--line);padding:4px 0 4px 14px}
+label{margin-left:auto;position:relative;border-radius:6px;padding-right:4px}
+label svg{position:absolute;right:6px;pointer-events:none;width:14px}
+select{appearance:none;-webkit-appearance:none;padding:0 24px 0 7px;font-weight:500}
+#source{padding:0 16px;border:1px solid #a9aba3;font-weight:500}
+footer{position:fixed;bottom:max(21px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96%,570px);flex-direction:column;gap:13px}
+#status{gap:10px;justify-content:center;max-width:100%}#detail{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#525651}#title{font-weight:600;white-space:nowrap}
+#dot{background:#16837f;width:8px;height:8px;border-radius:50%;flex:none}
+#dock{background:#faf9f4ed;border:1px solid #0001;box-shadow:0 2px 3px #332c1e14,0 7px 19px #332c1e0c;padding:6px 11px 6px 6px;gap:2px;border-radius:35px;width:100%}
+.primary{background:var(--accent);color:#fff}.primary:hover{background:#be3614}
+#play{width:44px;height:44px;flex:none}#play svg{stroke:none;fill:currentColor}
+input{min-width:22px;flex:1;margin:0 10px;height:32px;accent-color:var(--accent);cursor:pointer}
+output{font:12px var(--mono);margin-right:6px;font-variant-numeric:tabular-nums}
+#labels{font:bold 17px Georgia}#labels[aria-pressed=true]{background:#e6e5dc}#compare{color:#9c3012;text-decoration:underline;text-underline-offset:3px;min-height:0;padding:10px;margin:-10px 0;border-radius:4px;font-size:13px}#hint{font-size:13px;color:#676963;text-align:center}
+dialog,#fatal{width:min(94vw,495px);padding:22px;border:1px solid #0002;border-radius:18px;background:#f8f7f1;color:inherit;box-shadow:0 12px 46px #35281728}
+dialog::backdrop{background:#2b2b2659;backdrop-filter:blur(4px)}dialog .row{justify-content:space-between}dialog b{font:24px Georgia}
+textarea{display:block;width:100%;margin:12px 0;padding:14px;background:white;border:1px solid var(--line);border-radius:8px;font:14px/1.5 var(--mono);height:min(47dvh,405px);resize:vertical}
+#problem{color:#aa3217;margin:12px 0}a{color:#315d5e}dialog .primary{padding:0 18px}#fatal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
+[hidden],.preview header,.preview footer{display:none}
+@media(max-width:659px){header{gap:6px;top:max(13px,env(safe-area-inset-top));left:4%;right:4%}header small{display:none}header b{font-size:28px}#source{padding:0 11px}footer{gap:11px;font-size:13px}#dock{padding:5px;gap:0}#play{width:40px;height:40px}input{margin:0 6px}output{font-size:11px}#hint{font-size:12px}textarea{font-size:16px}}
+@media(max-width:375px){#source svg,#full{display:none}#dock button{min-width:34px}}
+@media(max-height:510px){header{top:5px}footer{bottom:5px;gap:4px}#hint,header small{display:none}#compare{font-size:11px;padding:0;margin:0}#dock{padding:2px 8px 2px 2px}#play{width:40px;height:40px}}
+</style></head>
+<body>
+<script>if(new URLSearchParams(location.search).has('preview'))document.body.className='preview'</script>
+<canvas aria-label="Interactive mechanism. Drag to orbit, pinch to zoom."></canvas>
+<header>
+<b>Current</b><small>MERMAID MECHANISMS</small>
+<label><select id="sample" aria-label="Machine"></select><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></label>
+<button id="source"><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Source</button>
+</header>
+<footer>
+<div id="status" class="row" role="status"><i id="dot"></i><span id="title"></span><span id="detail"></span></div>
+<div id="dock" class="row">
+<button class="primary" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 3v18l15-9z"/></svg></button>
+<button id="reset" title="Restart and clear interventions" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1 7M4 4v6h6"/></svg></button>
+<button id="step" title="Next event" aria-label="Next event"><svg viewBox="0 0 24 24"><path d="m5 5 10 7-10 7zM19 5v14"/></svg></button>
+<input type="range" min="0" step="any" id="seek" aria-label="Simulation time">
+<output id="time"></output>
+<button id="labels" title="Part names" aria-label="Part names" aria-pressed="true">Aa</button>
+<button id="fit" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+<button id="full" title="Fullscreen" aria-label="Fullscreen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</div><div id="hint"></div><button id="compare" hidden></button>
+</footer>
+<dialog><form>
+<div class="row"><b>Mermaid source</b><button type="button" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<textarea aria-label="Source" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="24000"></textarea>
+<div>Use %% @time Name 2.5 to set a wheel’s turn time in seconds. Edits stay in this tab.</div>
+<div role="alert" id="problem"></div>
+<div class="row"><a href="{{readme}}" target="_blank" rel="noopener">Syntax guide ↗</a><button type="submit" class="primary">Build &amp; run</button></div>
+</form></dialog>
+<div id="fatal" role="alert" hidden></div>
+<script type="module" src="{{app}}"></script>
+</body></html>
